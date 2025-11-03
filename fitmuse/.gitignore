@@ -1,0 +1,16 @@
+# Node
+server/node_modules/
+server/dist/
+server/.env
+
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/ios/
+mobile/android/
+
+# General
+.env
+*.log
+.DS_Store
+coverage/

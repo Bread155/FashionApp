@@ -1,0 +1,465 @@
+openapi: 3.1.0
+info:
+  title: FitMuse API
+  version: 0.1.0
+servers:
+  - url: https://api.fitmuse.local
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+  /v1/suggest-outfits:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create outfit suggestion job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestRequest'
+      responses:
+        '202':
+          description: Job accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/suggest-outfits/{id}:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get suggestion job status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationJobDetails'
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/feed:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Fetch feed items
+      parameters:
+        - in: query
+          name: tab
+          schema:
+            type: string
+            enum: [for_you, cultures]
+            default: for_you
+        - in: query
+          name: culture
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - in: query
+          name: cursor
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Feed items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FeedItem'
+                  nextCursor:
+                    type: string
+                    nullable: true
+  /v1/posts:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Create a community post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostCreate'
+      responses:
+        '201':
+          description: Created post
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /v1/like:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Like an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Interaction'
+      responses:
+        '204':
+          description: Liked
+  /v1/save:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Save an item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Interaction'
+      responses:
+        '204':
+          description: Saved
+  /v1/report:
+    post:
+      security:
+        - bearerAuth: []
+      summary: Report content
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Report'
+      responses:
+        '201':
+          description: Report created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+  /v1/me:
+    get:
+      security:
+        - bearerAuth: []
+      summary: Get my profile
+      responses:
+        '200':
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      security:
+        - bearerAuth: []
+      summary: Update my profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          nullable: true
+    Profile:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+          nullable: true
+        avatar_url:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        height_cm:
+          type: integer
+        weight_kg:
+          type: number
+        body_shape:
+          type: string
+          enum: [triangle, inverted, rectangle, oval, hourglass]
+        skin_tone:
+          type: string
+          nullable: true
+        fav_colors:
+          type: array
+          items:
+            type: string
+        base_styles:
+          type: array
+          items:
+            type: string
+        cultures:
+          type: array
+          items:
+            type: string
+    ProfileUpdate:
+      allOf:
+        - $ref: '#/components/schemas/Profile'
+    SuggestRequest:
+      type: object
+      properties:
+        profile:
+          $ref: '#/components/schemas/ProfileInput'
+        context:
+          $ref: '#/components/schemas/SuggestContext'
+      required: [profile, context]
+    ProfileInput:
+      type: object
+      properties:
+        height_cm:
+          type: integer
+        weight_kg:
+          type: number
+        body_shape:
+          type: string
+          enum: [triangle, inverted, rectangle, oval, hourglass]
+        fav_colors:
+          type: array
+          items:
+            type: string
+        base_styles:
+          type: array
+          items:
+            type: string
+        cultures:
+          type: array
+          items:
+            type: string
+      required: [height_cm, weight_kg, body_shape, cultures]
+    SuggestContext:
+      type: object
+      properties:
+        occasion:
+          type: string
+        weather:
+          type: object
+          properties:
+            temp_c:
+              type: number
+            condition:
+              type: string
+        budget:
+          type: string
+          enum: [low, mid, high]
+        num:
+          type: integer
+      required: [occasion]
+    GenerationJobResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    OutfitItem:
+      type: object
+      properties:
+        type:
+          type: string
+        fit:
+          type: string
+        color:
+          type: string
+        brand:
+          type: string
+          nullable: true
+        link:
+          type: string
+          nullable: true
+    OutfitIdea:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+          nullable: true
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        culture:
+          type: string
+        styles:
+          type: array
+          items: { type: string }
+        colors:
+          type: array
+          items: { type: string }
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutfitItem'
+        image_url:
+          type: string
+        source:
+          type: string
+          enum: [ai, user]
+        like_count:
+          type: integer
+        save_count:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+    GenerationJobDetails:
+      allOf:
+        - $ref: '#/components/schemas/GenerationJobResponse'
+        - type: object
+          properties:
+            result:
+              type: object
+              properties:
+                outfits:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/OutfitIdea'
+              nullable: true
+            error:
+              type: string
+              nullable: true
+    FeedItem:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [post, outfit] }
+        title: { type: string, nullable: true }
+        caption: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        culture: { type: string, nullable: true }
+        styles:
+          type: array
+          items: { type: string }
+        image_url: { type: string }
+        like_count: { type: integer }
+        save_count: { type: integer }
+        created_at: { type: string, format: date-time }
+    PostCreate:
+      type: object
+      properties:
+        caption: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        culture: { type: string }
+        styles:
+          type: array
+          items: { type: string }
+        image_url: { type: string }
+      required: [caption, image_url]
+    Post:
+      allOf:
+        - $ref: '#/components/schemas/PostCreate'
+        - type: object
+          properties:
+            id: { type: string }
+            user_id: { type: string }
+            like_count: { type: integer }
+            save_count: { type: integer }
+            created_at: { type: string, format: date-time }
+    Interaction:
+      type: object
+      properties:
+        target_type:
+          type: string
+          enum: [post, outfit]
+        target_id:
+          type: string
+        collection:
+          type: string
+      required: [target_type, target_id]
+    Report:
+      type: object
+      properties:
+        id: { type: string }
+        reporter_id: { type: string }
+        target_type: { type: string, enum: [post, outfit] }
+        target_id: { type: string }
+        reason: { type: string }
+        status: { type: string }
+        created_at: { type: string, format: date-time }
